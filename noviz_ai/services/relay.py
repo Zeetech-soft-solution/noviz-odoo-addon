@@ -18,8 +18,8 @@ KEY_URL = "https://noviz.in/pricing.html"
 
 def relay_settings(env):
     params = env["ir.config_parameter"].sudo()
-    base_url = (params.get_param(PARAM_RELAY_URL) or DEFAULT_RELAY_URL).rstrip("/")
-    api_key = params.get_param(PARAM_API_KEY) or ""
+    base_url = (params.get_str(PARAM_RELAY_URL) or DEFAULT_RELAY_URL).rstrip("/")
+    api_key = params.get_str(PARAM_API_KEY) or ""
     return base_url, api_key
 
 

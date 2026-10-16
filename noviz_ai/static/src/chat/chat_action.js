@@ -3,10 +3,11 @@
  * ERPNext and Business Central. The page talks to this module's routes
  * (/noviz_ai/send, /noviz_ai/next_page); every data call then runs inside
  * Odoo as the signed-in user. */
-import { Component, onMounted, onWillUnmount, useRef } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, signal, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 import { useService } from "@web/core/utils/hooks";
+import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 
 const THINKING_STAGES = [
     "Thinking…",
@@ -251,14 +252,14 @@ function createChat(container, openRecord) {
 
 export class NovizAIChat extends Component {
     static template = "noviz_ai.Chat";
-    static props = ["*"];
+    props = useProps({ ...standardActionServiceProps });
+    root = signal.ref();
 
     setup() {
-        this.root = useRef("root");
         this.action = useService("action");
         let dispose = null;
         onMounted(() => {
-            dispose = createChat(this.root.el, (doctype, id) => this.openRecord(doctype, id));
+            dispose = createChat(this.root(), (doctype, id) => this.openRecord(doctype, id));
         });
         onWillUnmount(() => dispose && dispose());
     }

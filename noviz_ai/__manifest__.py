@@ -18,6 +18,7 @@ Requires a Noviz AI key from https://noviz.in.
 """,
     "category": "Productivity",
     "author": "Zeetech Soft Solution",
+    "maintainer": "Zeetech Soft Solution",
     "website": "https://noviz.in",
     "support": "support@noviz.in",
     "license": "LGPL-3",
@@ -34,7 +35,12 @@ Requires a Noviz AI key from https://noviz.in.
             "noviz_ai/static/src/chat/chat.css",
         ],
     },
-    "images": ["static/description/banner.png"],
+    "images": [
+        "static/description/banner.png",
+        "static/description/screenshot_receivables.png",
+        "static/description/screenshot_quotation_created.png",
+        "static/description/screenshot_settings.png",
+    ],
     "installable": True,
     "application": True,
 }

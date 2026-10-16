@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="noviz_ai.Chat">
+        <div class="o_noviz_ai_chat" t-ref="root"/>
+    </t>
+</templates>

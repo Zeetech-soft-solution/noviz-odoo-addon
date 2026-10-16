@@ -1,0 +1,121 @@
+/* Noviz AI chat for Odoo: the same look as the Noviz AI ERPNext plugin and Business Central chat. */
+.o_noviz_ai_chat { height: 100%; overflow: hidden; background: #fff; }
+.nz-root {
+  display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 4px 8px 8px;
+  font-family: "Segoe UI", "Segoe UI Web (West European)", -apple-system, sans-serif;
+  font-size: 14px; color: #1f272e; background: #fff;
+}
+
+/* Header: logo, title, subtitle, new conversation. */
+.nz-header {
+  display: flex; align-items: center; gap: 10px; padding: 4px 0 10px;
+  border-bottom: 1px solid #d1d8dd; margin-bottom: 10px;
+}
+.nz-logo { flex-shrink: 0; width: 24px; height: 24px; color: #4FBB9C; }
+.nz-header-text { flex: 1; min-width: 0; }
+.nz-title { margin: 0; font-size: 16px; font-weight: 600; }
+.nz-subtitle { font-size: 12px; color: #8d99a6; }
+.nz-new {
+  border: 1px solid #d1d8dd; background: #fff; color: #1f272e; border-radius: 6px;
+  padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.nz-new:hover { background: #f4f5f6; }
+
+/* Messages. The question is a plain left-aligned bar, the answer a bordered bubble. */
+.nz-list { flex: 1; overflow-y: auto; padding: 0 2px; }
+.nz-msg {
+  padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; max-width: 92%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); line-height: 1.5; overflow-wrap: anywhere;
+}
+.nz-msg p { margin: 2px 0; }
+.nz-msg p:last-child { margin-bottom: 0; }
+.nz-msg ul { margin: 4px 0; padding-left: 20px; }
+.nz-user { background: #f4f5f6; font-weight: 600; white-space: pre-wrap; }
+.nz-agent { background: #fff; border: 1px solid #e2e8e4; }
+.nz-error { border-color: #e24c4c; color: #a4262c; background: #fff5f5; }
+
+/* Staged "thinking" indicator: cycles through the phases a question goes through. */
+.nz-thinking { display: inline-flex; align-items: center; gap: 8px; color: #8d99a6; }
+.nz-thinking-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #4FBB9C; flex-shrink: 0;
+  animation: nz-pulse 1s ease-in-out infinite;
+}
+.nz-thinking-label { transition: opacity 0.2s ease; }
+@keyframes nz-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* The relay's rendered results (same classes as the plugin and Pro). */
+.erp-agent-report { margin-top: 10px; }
+.erp-agent-table-scroll { overflow-x: auto; }
+.erp-agent-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.erp-agent-table th, .erp-agent-table td { border: 1px solid #d1d8dd; padding: 6px 10px; text-align: left; white-space: nowrap; }
+.erp-agent-table th { background: #f4f5f6; font-weight: 600; }
+.erp-agent-row-highlight { background: #fff8e1; }
+.erp-agent-row-id-link {
+  background: none; border: none; padding: 0; color: #1e7a5c; text-decoration: underline;
+  cursor: pointer; font: inherit; font-weight: 600;
+}
+.erp-agent-empty { color: #8d99a6; font-style: italic; }
+.erp-agent-card {
+  border: 1px solid #d1d8dd; border-radius: 12px; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); overflow: hidden;
+}
+.erp-agent-card + .erp-agent-card { margin-top: 10px; }
+.erp-agent-card-row { display: flex; gap: 16px; padding: 9px 14px; border-top: 1px solid #d1d8dd; }
+.erp-agent-card-row:first-child { border-top: none; }
+.erp-agent-card-label {
+  flex: 0 0 160px; color: #8d99a6; font-weight: 600; font-size: 11.5px;
+  letter-spacing: 0.02em; text-transform: uppercase; padding-top: 1px;
+}
+.erp-agent-card-value { flex: 1; font-size: 13px; word-break: break-word; }
+.erp-agent-chart {
+  border: 1px solid #d1d8dd; border-radius: 12px; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.erp-agent-chart-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.erp-agent-chart-label {
+  flex: 0 0 130px; color: #8d99a6; font-weight: 600; font-size: 11.5px; letter-spacing: 0.02em;
+  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.erp-agent-chart-track { flex: 1; min-width: 40px; height: 16px; border-radius: 4px; background: #f4f5f6; overflow: hidden; }
+.erp-agent-chart-bar { height: 100%; min-width: 4px; border-radius: 4px; background: #4FBB9C; }
+.erp-agent-chart-value { flex: 0 0 28px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.erp-agent-next-steps { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+button.erp-agent-next-step:not(.erp-agent-row-id-link) {
+  background: #f4f5f6; border: 1px solid #d1d8dd; border-radius: 6px;
+  padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
+}
+button.erp-agent-next-step:not(.erp-agent-row-id-link):hover { background: #e9ecef; }
+
+/* Per-answer export buttons, right below the table or card. */
+.nz-export {
+  margin: 10px 8px 0 0; background: none; border: 1px solid #d1d8dd; border-radius: 6px;
+  padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; color: #1e7a5c;
+  display: inline-block; text-decoration: none;
+}
+.nz-export:hover { background: #f4f5f6; }
+.nz-doc-download { background: #1e7a5c; border-color: #1e7a5c; color: #fff; font-weight: 600; }
+.nz-doc-download:hover { background: #17634a; }
+/* Links the add-in cannot open (another ERP's download address) are not shown. */
+.nz-msg a[download] { display: none; }
+
+/* Composer. */
+.nz-composer { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid #d1d8dd; }
+.nz-input {
+  flex: 1; resize: none; border: 1px solid #d1d8dd; border-radius: 6px; padding: 7px 10px;
+  font: inherit; background: #f4f5f6;
+}
+.nz-input:focus { outline: none; border-color: #4FBB9C; background: #fff; }
+.nz-send {
+  border: none; background: #1e7a5c; color: #fff; border-radius: 6px; padding: 0 16px;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.nz-send:disabled, .nz-new:disabled { opacity: 0.5; cursor: default; }
+
+/* Export PDF prints only the chosen answer. */
+@media print {
+  body * { visibility: hidden; }
+  .nz-print-this, .nz-print-this * { visibility: visible; }
+  .nz-print-this { position: absolute; top: 0; left: 0; width: 100%; max-width: none; box-shadow: none; border: none; }
+  .nz-print-this .nz-export, .nz-print-this .erp-agent-next-steps { display: none; }
+  .nz-list { overflow: visible; }
+}

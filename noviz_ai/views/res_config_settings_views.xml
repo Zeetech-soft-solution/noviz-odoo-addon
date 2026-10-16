@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.noviz_ai</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Noviz AI" string="Noviz AI" name="noviz_ai" groups="base.group_system">
+                    <block title="Noviz AI Agent" name="noviz_ai_setting_container">
+                        <setting string="Noviz AI key" help="The key from your Noviz AI subscription (noviz.in). The agent works only while a valid key is set.">
+                            <field name="noviz_ai_api_key" password="True" placeholder="Paste your Noviz AI key"/>
+                            <div class="mt8">
+                                <a href="https://noviz.in/pricing.html" target="_blank" class="oe_link">Get a key at noviz.in</a>
+                            </div>
+                        </setting>
+                        <setting string="Relay address" help="The Noviz AI relay this database talks to. Leave the default unless Noviz support asks you to change it.">
+                            <field name="noviz_ai_relay_base_url"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

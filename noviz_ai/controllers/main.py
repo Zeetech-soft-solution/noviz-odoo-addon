@@ -8,7 +8,7 @@ from ..services.dispatcher import CallSpecError, resolve_record
 
 class NovizAIController(http.Controller):
     """Routes the chat page calls. Each runs as the signed-in user; the
-    relay loop and every data call happen inside this request."""
+    relay loop and every data call happen inside these requests."""
 
     @http.route("/noviz_ai/status", type="jsonrpc", auth="user")
     def status(self):
@@ -22,11 +22,17 @@ class NovizAIController(http.Controller):
     def send(self, prompt, previous_turn_id=None):
         if not prompt or not prompt.strip():
             raise UserError("Please type a question.")
-        return relay.send_message(request.env, prompt.strip(), previous_turn_id)
+        return relay.send_message(request.env, request.session, prompt.strip(), previous_turn_id)
 
     @http.route("/noviz_ai/next_page", type="jsonrpc", auth="user")
     def next_page(self, tool, args=None):
-        return relay.next_page(request.env, tool, args)
+        return relay.next_page(request.env, request.session, tool, args)
+
+    @http.route("/noviz_ai/continue", type="jsonrpc", auth="user")
+    def continue_turn(self, turn_id):
+        """The next stretch of a long question (the page calls this while the
+        answer is {"status": "working"})."""
+        return relay.continue_turn(request.env, request.session, turn_id)
 
     @http.route("/noviz_ai/resolve", type="jsonrpc", auth="user")
     def resolve(self, model, reference):

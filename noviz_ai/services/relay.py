@@ -1,6 +1,8 @@
 # The relay round trip: start a turn, run each data call the relay asks
 # for (dispatcher.py, as the signed-in user), post the result back, and
 # return the final answer to the chat page.
+import time
+
 import requests
 
 from odoo.exceptions import UserError
@@ -12,6 +14,13 @@ PARAM_RELAY_URL = "noviz_ai.relay_base_url"
 PARAM_API_KEY = "noviz_ai.api_key"
 REQUEST_TIMEOUT_SECONDS = 120
 MAX_ROUND_TRIPS = 25
+# Work one web request does before handing back to the chat page, so a long
+# question never reaches the server's request time limit: past this many
+# seconds the loop keeps its place in the user's session and returns
+# {"status": "working"}; the page then calls /noviz_ai/continue.
+WORK_SECONDS_PER_REQUEST = 40
+PAUSED_TURN_TTL_SECONDS = 600
+PAUSED_TURNS_KEY = "noviz_ai_paused_turns"
 CAPABILITIES = []
 KEY_URL = "https://noviz.in/pricing.html"
 
@@ -63,12 +72,25 @@ def _post(session, url, body, api_key):
     return response.json()
 
 
-def _drive(env, session, base_url, api_key, result):
-    round_trips = 0
+def _drive(env, session, base_url, api_key, result, store, round_trips=0):
+    """Run the relay's data calls until the answer is final, at most
+    WORK_SECONDS_PER_REQUEST per request. `store` is the user's web session:
+    a paused turn waits there for /noviz_ai/continue, with its round-trip
+    count, so MAX_ROUND_TRIPS still bounds the whole question."""
+    deadline = time.monotonic() + WORK_SECONDS_PER_REQUEST
+    fetched_here = 0
     while result.get("status") == "fetch":
-        round_trips += 1
-        if round_trips > MAX_ROUND_TRIPS:
+        if round_trips >= MAX_ROUND_TRIPS:
             raise UserError(f"Noviz AI: this question needed more than {MAX_ROUND_TRIPS} data fetches, so it was stopped.")
+        # Every request runs at least one fetch, so a turn always moves on.
+        if fetched_here and time.monotonic() >= deadline:
+            now = time.time()
+            paused = {k: v for k, v in (store.get(PAUSED_TURNS_KEY) or {}).items() if now - v["at"] < PAUSED_TURN_TTL_SECONDS}
+            paused[result["turnId"]] = {"result": result, "round_trips": round_trips, "at": now}
+            store[PAUSED_TURNS_KEY] = paused
+            return {"status": "working", "turnId": result["turnId"]}
+        round_trips += 1
+        fetched_here += 1
         data = safe_execute(env, result["request"])
         result = _post(session, f"{base_url}/v1/agent/turn/continue", {"turnId": result["turnId"], "result": data}, api_key)
     return result
@@ -84,17 +106,29 @@ def _require_key(env):
     return base_url, api_key
 
 
-def send_message(env, prompt, previous_turn_id=None):
+def send_message(env, store, prompt, previous_turn_id=None):
     base_url, api_key = _require_key(env)
     body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env)}
     with requests.Session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn", body, api_key)
-        return _drive(env, session, base_url, api_key, result)
+        return _drive(env, session, base_url, api_key, result, store)
 
 
-def next_page(env, tool, args):
+def next_page(env, store, tool, args):
     base_url, api_key = _require_key(env)
     body = {"tool": tool, "args": args or {}, **_identity(env)}
     with requests.Session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn/next-page", body, api_key)
-        return _drive(env, session, base_url, api_key, result)
+        return _drive(env, session, base_url, api_key, result, store)
+
+
+def continue_turn(env, store, turn_id):
+    """The next stretch of a question that returned {"status": "working"}."""
+    paused = dict(store.get(PAUSED_TURNS_KEY) or {})
+    state = paused.pop(turn_id, None)
+    store[PAUSED_TURNS_KEY] = paused
+    if not state or time.time() - state["at"] >= PAUSED_TURN_TTL_SECONDS:
+        raise UserError("This answer took too long to continue. Please ask again.")
+    base_url, api_key = _require_key(env)
+    with requests.Session() as session:
+        return _drive(env, session, base_url, api_key, state["result"], store, state["round_trips"])

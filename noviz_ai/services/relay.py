@@ -72,18 +72,20 @@ def _post(session, url, body, api_key):
     return response.json()
 
 
-def _drive(env, session, base_url, api_key, result, store, round_trips=0):
+def _drive(env, session, base_url, api_key, result, store, round_trips=0, can_pause=False):
     """Run the relay's data calls until the answer is final, at most
     WORK_SECONDS_PER_REQUEST per request. `store` is the user's web session:
     a paused turn waits there for /noviz_ai/continue, with its round-trip
-    count, so MAX_ROUND_TRIPS still bounds the whole question."""
+    count, so MAX_ROUND_TRIPS still bounds the whole question. Only a chat
+    page that sent can_continue pauses: a page still open from an earlier
+    version gets the whole question in one request."""
     deadline = time.monotonic() + WORK_SECONDS_PER_REQUEST
     fetched_here = 0
     while result.get("status") == "fetch":
         if round_trips >= MAX_ROUND_TRIPS:
             raise UserError(f"Noviz AI: this question needed more than {MAX_ROUND_TRIPS} data fetches, so it was stopped.")
         # Every request runs at least one fetch, so a turn always moves on.
-        if fetched_here and time.monotonic() >= deadline:
+        if can_pause and fetched_here and time.monotonic() >= deadline:
             now = time.time()
             paused = {k: v for k, v in (store.get(PAUSED_TURNS_KEY) or {}).items() if now - v["at"] < PAUSED_TURN_TTL_SECONDS}
             paused[result["turnId"]] = {"result": result, "round_trips": round_trips, "at": now}
@@ -106,20 +108,20 @@ def _require_key(env):
     return base_url, api_key
 
 
-def send_message(env, store, prompt, previous_turn_id=None):
+def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
     base_url, api_key = _require_key(env)
     body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env)}
     with requests.Session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn", body, api_key)
-        return _drive(env, session, base_url, api_key, result, store)
+        return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))
 
 
-def next_page(env, store, tool, args):
+def next_page(env, store, tool, args, can_continue=False):
     base_url, api_key = _require_key(env)
     body = {"tool": tool, "args": args or {}, **_identity(env)}
     with requests.Session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn/next-page", body, api_key)
-        return _drive(env, session, base_url, api_key, result, store)
+        return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))
 
 
 def continue_turn(env, store, turn_id):
@@ -131,4 +133,4 @@ def continue_turn(env, store, turn_id):
         raise UserError("This answer took too long to continue. Please ask again.")
     base_url, api_key = _require_key(env)
     with requests.Session() as session:
-        return _drive(env, session, base_url, api_key, state["result"], store, state["round_trips"])
+        return _drive(env, session, base_url, api_key, state["result"], store, state["round_trips"], can_pause=True)

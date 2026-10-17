@@ -164,7 +164,7 @@ function createChat(container, openRecord) {
         if (showAsUser !== false) addBubble("nz-user", escapeHtml(text));
         input.value = "";
         setBusy(true);
-        rpc("/noviz_ai/send", { prompt: text, previous_turn_id: lastTurnId }).then(untilFinal).then(showResult, showError);
+        rpc("/noviz_ai/send", { prompt: text, previous_turn_id: lastTurnId, can_continue: true }).then(untilFinal).then(showResult, showError);
     }
 
     // A "Show more" button carries the exact next call ({tool, args}), so it
@@ -174,7 +174,7 @@ function createChat(container, openRecord) {
         let query;
         try { query = JSON.parse(btn.getAttribute("data-query")); } catch { return send(btn.getAttribute("data-action"), true); }
         setBusy(true);
-        rpc("/noviz_ai/next_page", { tool: query.tool, args: query.args }).then(untilFinal).then(showResult, showError);
+        rpc("/noviz_ai/next_page", { tool: query.tool, args: query.args, can_continue: true }).then(untilFinal).then(showResult, showError);
     }
 
     // Export PDF prints just this answer (the browser's own save as PDF).

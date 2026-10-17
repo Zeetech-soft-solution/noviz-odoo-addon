@@ -19,14 +19,14 @@ class NovizAIController(http.Controller):
         }
 
     @http.route("/noviz_ai/send", type="jsonrpc", auth="user")
-    def send(self, prompt, previous_turn_id=None):
+    def send(self, prompt, previous_turn_id=None, can_continue=False):
         if not prompt or not prompt.strip():
             raise UserError("Please type a question.")
-        return relay.send_message(request.env, request.session, prompt.strip(), previous_turn_id)
+        return relay.send_message(request.env, request.session, prompt.strip(), previous_turn_id, can_continue)
 
     @http.route("/noviz_ai/next_page", type="jsonrpc", auth="user")
-    def next_page(self, tool, args=None):
-        return relay.next_page(request.env, request.session, tool, args)
+    def next_page(self, tool, args=None, can_continue=False):
+        return relay.next_page(request.env, request.session, tool, args, can_continue)
 
     @http.route("/noviz_ai/continue", type="jsonrpc", auth="user")
     def continue_turn(self, turn_id):

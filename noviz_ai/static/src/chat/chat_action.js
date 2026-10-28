@@ -77,7 +77,8 @@ function errorText(err) {
 
 /** Builds the chat inside `container`; `openRecord(doctype, id)` opens a record's form. */
 function createChat(container, openRecord) {
-    let list, input, sendBtn, newBtn;
+    let list, input, sendBtn, newBtn, plusBtn, menu;
+    const MENU_ICONS = { approvals: "⏳", mail: "✉️", notifications: "🔔" };
     let busy = false;
     let stopThinking = null;
     let lastTurnId = null;
@@ -114,6 +115,8 @@ function createChat(container, openRecord) {
         busy = !!on;
         sendBtn.disabled = busy;
         newBtn.disabled = busy;
+        plusBtn.disabled = busy;
+        if (busy) closeMenu();
         input.disabled = busy;
         if (busy && !stopThinking) {
             stopThinking = startThinking();
@@ -163,6 +166,7 @@ function createChat(container, openRecord) {
         if (!text || busy) return;
         if (showAsUser !== false) addBubble("nz-user", escapeHtml(text));
         input.value = "";
+        input.style.height = "";
         setBusy(true);
         rpc("/noviz_ai/send", { prompt: text, previous_turn_id: lastTurnId, can_continue: true }).then(untilFinal).then(showResult, showError);
     }
@@ -218,16 +222,59 @@ function createChat(container, openRecord) {
     list = el("div", "nz-list");
     list.addEventListener("click", onListClick);
 
+    // The composer: one rounded bar with +, the text box and a round send
+    // button (ChatGPT style, the same in every Noviz AI app). The + menu holds
+    // the relay's items (Approvals, Mail, ...); an item Odoo cannot answer
+    // shows its empty answer ("No emails.").
     const composer = el("div", "nz-composer");
     input = el("textarea", "nz-input");
-    input.rows = 2;
+    input.rows = 1;
     input.placeholder = "Ask about your Odoo data…";
     input.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
     });
-    sendBtn = el("button", "nz-send", "Send");
+    // One line to start; grows with the text up to the CSS max-height.
+    input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; });
+    sendBtn = el("button", "nz-send", "↑");
     sendBtn.type = "button";
+    sendBtn.title = "Send";
+    sendBtn.setAttribute("aria-label", "Send");
     sendBtn.onclick = () => send(input.value);
+    menu = el("div", "nz-menu");
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    plusBtn = el("button", "nz-plus", "+");
+    plusBtn.type = "button";
+    plusBtn.title = "More";
+    plusBtn.setAttribute("aria-label", "More");
+    plusBtn.setAttribute("aria-haspopup", "menu");
+    plusBtn.setAttribute("aria-expanded", "false");
+    plusBtn.hidden = true;
+    plusBtn.onclick = () => (menu.hidden ? openMenu() : closeMenu());
+    function openMenu() { if (busy) return; menu.hidden = false; plusBtn.setAttribute("aria-expanded", "true"); }
+    function closeMenu() { if (!menu) return; menu.hidden = true; plusBtn.setAttribute("aria-expanded", "false"); }
+    document.addEventListener("click", (e) => { if (!menu.hidden && !composer.contains(e.target)) closeMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+    rpc("/noviz_ai/chat_menu", {}).then((items) => {
+        (items || []).forEach((it) => {
+            const item = el("button", "nz-menu-item");
+            item.type = "button";
+            item.setAttribute("role", "menuitem");
+            item.appendChild(el("span", "nz-menu-icon", MENU_ICONS[it.id] || "•"));
+            item.appendChild(el("span", "", it.label));
+            item.onclick = () => {
+                closeMenu();
+                if (busy) return;
+                if (it.prompt) return send(it.prompt);
+                addBubble("nz-user", escapeHtml(it.label));
+                addBubble("nz-agent", renderMarkdown(it.empty || ""));
+            };
+            menu.appendChild(item);
+        });
+        plusBtn.hidden = !(items || []).length;
+    }, () => {});
+    composer.appendChild(menu);
+    composer.appendChild(plusBtn);
     composer.appendChild(input);
     composer.appendChild(sendBtn);
 

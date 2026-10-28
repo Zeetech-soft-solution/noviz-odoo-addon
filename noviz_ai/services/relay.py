@@ -108,6 +108,23 @@ def _require_key(env):
     return base_url, api_key
 
 
+def chat_menu(env):
+    """The chat's + menu items (Approvals, Mail, ...) from the relay: each with
+    its prompt where this database's ERP answers it, else its empty answer
+    ("No emails."). Empty when there is no key or the relay cannot say."""
+    base_url, api_key = relay_settings(env)
+    if not api_key:
+        return []
+    try:
+        response = requests.get(f"{base_url}/v1/agent/chat-menu", headers={"Authorization": f"Bearer {api_key}"}, timeout=15)
+        if response.ok:
+            items = response.json().get("items")
+            return items if isinstance(items, list) else []
+    except (requests.exceptions.RequestException, ValueError):
+        pass
+    return []
+
+
 def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
     base_url, api_key = _require_key(env)
     body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env)}

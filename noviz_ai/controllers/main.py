@@ -18,6 +18,10 @@ class NovizAIController(http.Controller):
             "user_name": request.env.user.name,
         }
 
+    @http.route("/noviz_ai/chat_menu", type="jsonrpc", auth="user")
+    def chat_menu(self):
+        return relay.chat_menu(request.env)
+
     @http.route("/noviz_ai/send", type="jsonrpc", auth="user")
     def send(self, prompt, previous_turn_id=None, can_continue=False):
         if not prompt or not prompt.strip():

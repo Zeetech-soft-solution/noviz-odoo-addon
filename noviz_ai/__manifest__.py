@@ -1,6 +1,6 @@
 {
     "name": "Noviz AI Agent",
-    "version": "20.0.1.1.1",
+    "version": "20.0.1.2.0",
     "summary": "Governed AI agent that works inside Odoo: finds, analyses, creates and updates records within each user's own access rights",
     "description": """
 Noviz AI Agent for Odoo

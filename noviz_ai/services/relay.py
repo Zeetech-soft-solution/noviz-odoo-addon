@@ -1,7 +1,9 @@
 # The relay round trip: start a turn, run each data call the relay asks
 # for (dispatcher.py, as the signed-in user), post the result back, and
 # return the final answer to the chat page.
+import threading
 import time
+from contextlib import contextmanager
 
 import requests
 
@@ -44,6 +46,29 @@ def _identity(env):
         "frappe_roles": groups.mapped("full_name"),
         "capabilities": CAPABILITIES,
     }
+
+
+# One connection to the relay per worker thread, kept between messages: a
+# new one costs DNS, TCP and TLS before the first byte, a kept one a few
+# milliseconds (measured with the ERPNext app, 2 Nov 2026). Per thread because
+# a requests.Session is not thread-safe. A call is retried only when the
+# connection fails before anything was sent, so a continue is never sent twice.
+_relay_sessions = threading.local()
+
+
+@contextmanager
+def _relay_session():
+    session = getattr(_relay_sessions, "session", None)
+    if session is None:
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
+
+        session = requests.Session()
+        adapter = HTTPAdapter(max_retries=Retry(total=1, connect=1, read=0, redirect=0, status=0, other=0))
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        _relay_sessions.session = session
+    yield session
 
 
 def _post(session, url, body, api_key):
@@ -130,7 +155,7 @@ def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
     # The user's current company, as the ERPNext app and QuickBooks send it: the
     # relay otherwise names the Noviz AI account as the company.
     body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env), "company_name": env.company.name or ""}
-    with requests.Session() as session:
+    with _relay_session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn", body, api_key)
         return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))
 
@@ -138,7 +163,7 @@ def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
 def next_page(env, store, tool, args, can_continue=False):
     base_url, api_key = _require_key(env)
     body = {"tool": tool, "args": args or {}, **_identity(env)}
-    with requests.Session() as session:
+    with _relay_session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn/next-page", body, api_key)
         return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))
 
@@ -151,5 +176,5 @@ def continue_turn(env, store, turn_id):
     if not state or time.time() - state["at"] >= PAUSED_TURN_TTL_SECONDS:
         raise UserError("This answer took too long to continue. Please ask again.")
     base_url, api_key = _require_key(env)
-    with requests.Session() as session:
+    with _relay_session() as session:
         return _drive(env, session, base_url, api_key, state["result"], store, state["round_trips"], can_pause=True)

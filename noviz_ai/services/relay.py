@@ -127,7 +127,9 @@ def chat_menu(env):
 
 def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
     base_url, api_key = _require_key(env)
-    body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env)}
+    # The user's current company, as the ERPNext app and QuickBooks send it: the
+    # relay otherwise names the Noviz AI account as the company.
+    body = {"prompt": prompt, "previous_turn_id": previous_turn_id, **_identity(env), "company_name": env.company.name or ""}
     with requests.Session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn", body, api_key)
         return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="noviz_ai_policy_document_view_list" model="ir.ui.view">
+        <field name="name">noviz.ai.policy.document.list</field>
+        <field name="model">noviz.ai.policy.document</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_upload" type="object" string="Upload Document" class="btn-primary" display="always"/>
+                </header>
+                <field name="module"/>
+                <field name="filename"/>
+                <field name="passages"/>
+                <field name="updated" string="Updated"/>
+                <button name="action_remove" type="object" string="Remove" icon="fa-trash"
+                        confirm="Remove this document? Noviz AI will no longer use it."/>
+            </list>
+        </field>
+    </record>
+
+    <record id="noviz_ai_policy_document_upload_view_form" model="ir.ui.view">
+        <field name="name">noviz.ai.policy.document.upload.form</field>
+        <field name="model">noviz.ai.policy.document.upload</field>
+        <field name="arch" type="xml">
+            <form string="Upload Policy Document">
+                <group>
+                    <field name="module"/>
+                    <field name="file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                </group>
+                <div class="text-muted">
+                    A Word (.docx) or PDF document. A file with the same name in the same module replaces the earlier version.
+                </div>
+                <footer>
+                    <button name="action_upload" type="object" string="Upload" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

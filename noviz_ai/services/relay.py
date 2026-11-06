@@ -178,3 +178,53 @@ def continue_turn(env, store, turn_id):
     base_url, api_key = _require_key(env)
     with _relay_session() as session:
         return _drive(env, session, base_url, api_key, state["result"], store, state["round_trips"], can_pause=True)
+
+
+# Policy documents: the company's Word / PDF documents per module or Common,
+# kept and searched by Noviz AI (relay /v1/agent/knowledge/documents).
+POLICY_DOCUMENTS_PATH = "/v1/agent/knowledge/documents"
+
+
+def _relay_error(response):
+    try:
+        return response.json().get("error") or response.text[:250]
+    except ValueError:
+        return response.text[:250]
+
+
+def list_policy_documents(env):
+    base_url, api_key = _require_key(env)
+    try:
+        response = requests.get(f"{base_url}{POLICY_DOCUMENTS_PATH}", headers={"Authorization": f"Bearer {api_key}"}, timeout=30)
+    except requests.exceptions.RequestException as e:
+        raise UserError(f"Noviz AI could not be reached ({e}).")
+    if not response.ok:
+        raise UserError(_relay_error(response))
+    return response.json().get("documents") or []
+
+
+def upload_policy_document(env, filename, content, module):
+    base_url, api_key = _require_key(env)
+    try:
+        response = requests.post(
+            f"{base_url}{POLICY_DOCUMENTS_PATH}",
+            headers={"Authorization": f"Bearer {api_key}"},
+            data={"module": module or "common", "erp_user": env.user.login},
+            files={"file": (filename, content, "application/octet-stream")},
+            timeout=300,
+        )
+    except requests.exceptions.RequestException as e:
+        raise UserError(f"Noviz AI could not be reached ({e}).")
+    if not response.ok:
+        raise UserError(f"{filename} could not be uploaded: {_relay_error(response)}")
+    return response.json()
+
+
+def remove_policy_document(env, document_id):
+    base_url, api_key = _require_key(env)
+    try:
+        response = requests.delete(f"{base_url}{POLICY_DOCUMENTS_PATH}/{document_id}", headers={"Authorization": f"Bearer {api_key}"}, timeout=30)
+    except requests.exceptions.RequestException as e:
+        raise UserError(f"Noviz AI could not be reached ({e}).")
+    if not response.ok:
+        raise UserError(_relay_error(response))

@@ -16,3 +16,6 @@ class ResConfigSettings(models.TransientModel):
         config_parameter=PARAM_API_KEY,
         groups="base.group_system",
     )
+
+    def action_noviz_ai_policy_documents(self):
+        return self.env["noviz.ai.policy.document"].action_open()

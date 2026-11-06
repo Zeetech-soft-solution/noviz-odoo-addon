@@ -14,6 +14,9 @@
                                 <a href="https://noviz.in/pricing.html" target="_blank" class="oe_link">Get a key at noviz.in</a>
                             </div>
                         </setting>
+                        <setting string="Policy Documents" help="Word or PDF documents per module, or Common, several per module. Noviz AI searches them when a task needs the company's policy or procedure.">
+                            <button name="action_noviz_ai_policy_documents" type="object" string="Policy Documents" icon="oi-arrow-right" class="btn-link"/>
+                        </setting>
                         <setting string="Relay address" help="The Noviz AI relay this database talks to. Leave the default unless Noviz support asks you to change it.">
                             <field name="noviz_ai_relay_base_url"/>
                         </setting>

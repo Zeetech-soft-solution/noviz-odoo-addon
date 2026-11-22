@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="noviz_ai_user_view_list" model="ir.ui.view">
+        <field name="name">noviz.ai.user.list</field>
+        <field name="model">noviz.ai.user</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="user_id" options="{'no_create': True}"/>
+                <field name="login"/>
+            </list>
+        </field>
+    </record>
+</odoo>

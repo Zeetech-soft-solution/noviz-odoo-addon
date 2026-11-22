@@ -19,3 +19,6 @@ class ResConfigSettings(models.TransientModel):
 
     def action_noviz_ai_policy_documents(self):
         return self.env["noviz.ai.policy.document"].action_open()
+
+    def action_noviz_ai_users(self):
+        return self.env["noviz.ai.user"].action_open()

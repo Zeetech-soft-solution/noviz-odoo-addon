@@ -228,3 +228,29 @@ def remove_policy_document(env, document_id):
         raise UserError(f"Noviz AI could not be reached ({e}).")
     if not response.ok:
         raise UserError(_relay_error(response))
+
+
+# Noviz AI Users: which Odoo users may use Noviz AI (relay /v1/agent/users).
+USERS_PATH = "/v1/agent/users"
+
+
+def send_chat_users(env, logins):
+    """Sends the full list (Odoo logins, as each question names its user) with
+    the administrator who saved it. From the first send on, the relay refuses
+    a question from a user not on the list. A list longer than the
+    subscription allows is refused: the UserError carries the relay's message
+    and Odoo saves nothing."""
+    base_url, api_key = _require_key(env)
+    try:
+        response = requests.post(
+            f"{base_url}{USERS_PATH}",
+            json={"users": logins, "admin_user": env.user.login},
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            timeout=30,
+        )
+    except requests.exceptions.RequestException as e:
+        raise UserError(f"The Noviz AI users could not be saved: Noviz AI could not be reached ({e}).")
+    if response.status_code == 401:
+        raise UserError("The Noviz AI users could not be saved: Noviz AI did not accept the key in Settings > Noviz AI.")
+    if not response.ok:
+        raise UserError(_relay_error(response))

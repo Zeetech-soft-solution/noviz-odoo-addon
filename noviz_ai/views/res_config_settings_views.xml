@@ -14,6 +14,9 @@
                                 <a href="https://noviz.in/pricing.html" target="_blank" class="oe_link">Get a key at noviz.in</a>
                             </div>
                         </setting>
+                        <setting string="Noviz AI Users" help="The Odoo users who may use Noviz AI, up to the users in your subscription. Until a list is saved, every user may ask. Each user still sees and changes only what their own access rights allow.">
+                            <button name="action_noviz_ai_users" type="object" string="Noviz AI Users" icon="oi-arrow-right" class="btn-link"/>
+                        </setting>
                         <setting string="Policy Documents" help="Word or PDF documents per module, or Common, several per module. Noviz AI searches them when a task needs the company's policy or procedure.">
                             <button name="action_noviz_ai_policy_documents" type="object" string="Policy Documents" icon="oi-arrow-right" class="btn-link"/>
                         </setting>

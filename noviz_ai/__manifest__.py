@@ -1,6 +1,6 @@
 {
     "name": "Noviz AI Agent",
-    "version": "20.0.1.3.0",
+    "version": "20.0.1.4.0",
     "summary": "Governed AI agent that works inside Odoo: finds, analyses, creates and updates records within each user's own access rights",
     "description": """
 Noviz AI Agent for Odoo
@@ -28,6 +28,7 @@ Requires a Noviz AI key from https://noviz.in.
         "security/ir.access.csv",
         "views/res_config_settings_views.xml",
         "views/policy_document_views.xml",
+        "views/chat_user_views.xml",
         "views/noviz_ai_menus.xml",
     ],
     "assets": {

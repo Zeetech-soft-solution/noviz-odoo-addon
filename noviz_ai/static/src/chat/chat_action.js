@@ -8,6 +8,7 @@ import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { createSupportView } from "./support_view";
 
 const THINKING_STAGES = [
     "Thinking…",
@@ -218,6 +219,38 @@ function createChat(container, openRecord) {
         welcome();
     };
     header.appendChild(newBtn);
+    // Support: a ticket for Noviz support (support_view.js), in place of the chat.
+    const supportBtn = el("button", "nz-new", "Support");
+    supportBtn.type = "button";
+    header.appendChild(supportBtn);
+    const support = createSupportView({
+        list: () => rpc("/noviz_ai/support/tickets", {}),
+        raise: (subject, description) => rpc("/noviz_ai/support/raise", { subject, description }),
+        get: (id) => rpc("/noviz_ai/support/ticket", { ticket_id: id }),
+        addPicture: (id, file) => {
+            const form = new FormData();
+            form.append("ticket_id", id);
+            form.append("picture", file);
+            form.append("csrf_token", odoo.csrf_token);
+            return fetch("/noviz_ai/support/picture/add", { method: "POST", body: form, credentials: "same-origin" }).then((r) =>
+                r.json().catch(() => ({})).then((body) => {
+                    if (!r.ok || body.error) throw new Error(body.error || "A picture could not be added.");
+                    return body.attachment;
+                })
+            );
+        },
+        pictureUrl: (id, attachmentId) =>
+            "/noviz_ai/support/picture?ticket_id=" + encodeURIComponent(id) + "&attachment_id=" + encodeURIComponent(attachmentId),
+    });
+    supportBtn.onclick = () => {
+        const toSupport = support.element.hidden;
+        support.element.hidden = !toSupport;
+        list.hidden = toSupport;
+        composer.hidden = toSupport;
+        newBtn.hidden = toSupport;
+        supportBtn.textContent = toSupport ? "Chat" : "Support";
+        if (toSupport) support.open();
+    };
 
     list = el("div", "nz-list");
     list.addEventListener("click", onListClick);
@@ -279,6 +312,7 @@ function createChat(container, openRecord) {
     composer.appendChild(sendBtn);
 
     root.appendChild(header);
+    root.appendChild(support.element);
     root.appendChild(list);
     root.appendChild(composer);
     container.appendChild(root);

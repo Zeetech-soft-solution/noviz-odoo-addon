@@ -145,3 +145,38 @@ button.erp-agent-next-step:not(.erp-agent-row-id-link):hover { background: #e9ec
   .nz-print-this .nz-export, .nz-print-this .erp-agent-next-steps { display: none; }
   .nz-list { overflow: visible; }
 }
+
+/* Support: New ticket / My tickets in place of the chat (support_view.js). */
+.nz-list[hidden], .nz-composer[hidden], .nz-new[hidden], .nz-support[hidden] { display: none; }
+.nz-support { flex: 1; overflow-y: auto; padding: 0 2px 12px; }
+.nz-support-tabs { display: flex; gap: 4px; border-bottom: 1px solid #d1d8dd; margin-bottom: 14px; }
+.nz-support-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px; color: #6c7680; font: inherit; cursor: pointer; }
+.nz-support-tabs button.active { color: #1f272e; border-bottom-color: #1e7a5c; font-weight: 600; }
+.nz-support-form { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.nz-support-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #6c7680; }
+.nz-support-form input:not([type=file]), .nz-support-form textarea { border: 1px solid #d1d8dd; border-radius: 8px; padding: 8px 10px; font: inherit; color: #1f272e; }
+.nz-support-form input:focus, .nz-support-form textarea:focus { outline: none; border-color: #1e7a5c; box-shadow: 0 0 0 3px rgba(30, 122, 92, 0.12); }
+.nz-support-pictures { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.nz-support-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid #d1d8dd; border-radius: 14px; background: #f4f5f6; }
+.nz-support-chip button { background: none; border: 0; padding: 0 6px; cursor: pointer; color: #6c7680; }
+.nz-support-submit { align-self: flex-start; border: 0; border-radius: 8px; background: #1e7a5c; color: #fff; font: inherit; font-weight: 600; padding: 8px 16px; cursor: pointer; }
+.nz-support-submit:disabled { opacity: 0.6; cursor: default; }
+.nz-support-note { color: #6c7680; font-size: 13px; margin: 0; }
+.nz-support-error { color: #c0392b; margin: 0; }
+.nz-support-error[hidden] { display: none; }
+.nz-support-ok { color: #1e7a5c; margin: 0 0 10px; }
+.nz-support-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.nz-support-table th, .nz-support-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e6e9; }
+.nz-support-table th { color: #6c7680; font-weight: 600; background: #f4f5f6; }
+.nz-support-table tbody tr { cursor: pointer; }
+.nz-support-table tbody tr:hover, .nz-support-table tbody tr.active { background: #e8f4ef; }
+.nz-support-status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: #eef0f2; }
+.nz-support-status.open { background: #fff4e0; color: #9a5b00; }
+.nz-support-status.in_progress { background: #e6f0fb; color: #1d5fa8; }
+.nz-support-status.resolved { background: #e3f4ec; color: #1e7a5c; }
+.nz-support-detail { margin-top: 14px; padding: 14px; border: 1px solid #d1d8dd; border-radius: 10px; display: flex; flex-direction: column; gap: 8px; max-width: 860px; }
+.nz-support-detail h4 { margin: 0; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nz-support-detail h5 { margin: 6px 0 0; font-size: 12px; color: #6c7680; text-transform: uppercase; letter-spacing: .05em; }
+.nz-support-text { white-space: pre-wrap; word-break: break-word; margin: 0; font: inherit; font-size: 13px; padding: 10px 12px; border-radius: 8px; background: #f4f5f6; }
+.nz-support-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.nz-support-thumbs img { width: 140px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #d1d8dd; }

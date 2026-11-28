@@ -33,6 +33,7 @@ Requires a Noviz AI key from https://noviz.in.
     ],
     "assets": {
         "web.assets_backend": [
+            "noviz_ai/static/src/chat/support_view.js",
             "noviz_ai/static/src/chat/chat_action.js",
             "noviz_ai/static/src/chat/chat_action.xml",
             "noviz_ai/static/src/chat/chat.css",

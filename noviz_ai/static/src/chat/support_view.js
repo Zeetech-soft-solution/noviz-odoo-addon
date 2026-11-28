@@ -180,16 +180,15 @@ export function createSupportView(api) {
         if ((t.attachments || []).length) {
             const thumbs = el("div", "nz-support-thumbs");
             t.attachments.forEach((a) => {
-                const src = api.pictureUrl(t.id, a.id);
                 const link = el("a");
-                link.href = src;
                 link.target = "_blank";
                 link.rel = "noopener noreferrer";
                 const img = el("img");
-                img.src = src;
                 img.alt = "Picture attached to the ticket";
                 link.appendChild(img);
                 thumbs.appendChild(link);
+                // An address, or a promise of one (an app that loads pictures through its own server code).
+                Promise.resolve(api.pictureUrl(t.id, a.id)).then((src) => { link.href = src; img.src = src; }, () => link.remove());
             });
             d.appendChild(thumbs);
         }

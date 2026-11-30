@@ -13,6 +13,7 @@
 #     as an ir.attachment of nothing yet, for that user only), linked to the
 #     record the way Odoo's paperclip does (Odoo checks the user may write it).
 # Nothing here reads or shapes the answer: the relay does.
+import base64
 import json
 import secrets
 
@@ -131,13 +132,19 @@ def get_attachment(env, spec):
         return {"file": str(attachment.id), "file_name": attachment.name, "note": "This attachment is a link to another site, not a file kept in Odoo; it is not read here."}
     if (attachment.file_size or 0) > MAX_ATTACHMENT_BYTES:
         raise CallSpecError(f"This file is larger than {MAX_ATTACHMENT_BYTES / 1_000_000:.1f} MB, too large to read here; open it in Odoo.")
-    datas = attachment.datas or b""
+    # The file's bytes: "raw" (Odoo 20 has no "datas"); older Odoo keeps "datas" (base64).
+    if "raw" in attachment._fields:
+        content = attachment.raw or b""
+    else:
+        content = base64.b64decode(attachment.datas or b"")
+    if isinstance(content, str):
+        content = content.encode("utf-8")
     return {
         "file": str(attachment.id),
         "file_name": attachment.name,
         "content_type": attachment.mimetype or "application/octet-stream",
-        "size": attachment.file_size or 0,
-        "content_base64": datas.decode("ascii") if isinstance(datas, bytes) else str(datas),
+        "size": len(content),
+        "content_base64": base64.b64encode(content).decode("ascii"),
     }
 
 

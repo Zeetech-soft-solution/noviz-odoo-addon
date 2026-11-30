@@ -23,7 +23,8 @@ MAX_ROUND_TRIPS = 25
 WORK_SECONDS_PER_REQUEST = 40
 PAUSED_TURN_TTL_SECONDS = 600
 PAUSED_TURNS_KEY = "noviz_ai_paused_turns"
-CAPABILITIES = []
+# A record's chatter and attachments read, and a Log note added (activity.py).
+CAPABILITIES = ["document_activity", "document_comment"]
 KEY_URL = "https://noviz.in/pricing.html"
 
 

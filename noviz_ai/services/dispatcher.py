@@ -8,7 +8,9 @@ import datetime
 from odoo import Command
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 
-SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc"}
+# get_activity, get_attachment, add_comment: a record's chatter and attachments (activity.py).
+ACTIVITY_KINDS = {"get_activity", "get_attachment", "add_comment"}
+SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc"} | ACTIVITY_KINDS
 
 # The relay's filter operators (shared with the ERPNext plugin) -> Odoo domain operators.
 OPERATORS = {
@@ -30,6 +32,17 @@ def execute_call_spec(env, spec):
     kind = spec.get("kind")
     if kind not in SUPPORTED_KINDS:
         raise CallSpecError(f'This Odoo module cannot run call kind "{kind}" (supported: {sorted(SUPPORTED_KINDS)}).')
+    if kind in ACTIVITY_KINDS:
+        from . import activity
+
+        # Read after an answer as well as when asked: Odoo's own refusals pass on
+        # as they are; anything else is answered as an error, never a failed chat.
+        try:
+            return getattr(activity, kind)(env, spec)
+        except (AccessError, MissingError, UserError, ValidationError, CallSpecError):
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise CallSpecError(f"Odoo could not read this record's chatter ({type(e).__name__}: {e}).") from e
     model_name = spec.get("doctype")
     if not model_name or model_name not in env:
         raise CallSpecError(f'Odoo has no model "{model_name}" in this database (the app that provides it may not be installed).')

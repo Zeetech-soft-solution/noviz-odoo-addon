@@ -132,9 +132,12 @@ def get_attachment(env, spec):
         return {"file": str(attachment.id), "file_name": attachment.name, "note": "This attachment is a link to another site, not a file kept in Odoo; it is not read here."}
     if (attachment.file_size or 0) > MAX_ATTACHMENT_BYTES:
         raise CallSpecError(f"This file is larger than {MAX_ATTACHMENT_BYTES / 1_000_000:.1f} MB, too large to read here; open it in Odoo.")
-    # The file's bytes: "raw" (Odoo 20 has no "datas"); older Odoo keeps "datas" (base64).
+    # The file's bytes: "raw" (Odoo 20 has no "datas", and its raw is a value object); older Odoo keeps "datas" (base64).
     if "raw" in attachment._fields:
         content = attachment.raw or b""
+        # Odoo 20 gives a binary value object (LocalBinaryFile); its bytes are .content.
+        if hasattr(content, "content"):
+            content = content.content or b""
     else:
         content = base64.b64decode(attachment.datas or b"")
     if isinstance(content, str):

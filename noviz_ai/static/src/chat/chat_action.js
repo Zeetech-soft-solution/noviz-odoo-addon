@@ -304,8 +304,45 @@ function createChat(container, openRecord) {
             };
             menu.appendChild(item);
         });
-        plusBtn.hidden = !(items || []).length;
     }, () => {});
+    // "Attach a file": a PDF or picture, with what is typed in the box as its
+    // note (for example "attach this to S00026"). The AI reads the note and
+    // asks before anything is attached (the module keeps the file until then).
+    const fileInput = el("input", "");
+    fileInput.type = "file";
+    fileInput.accept = "application/pdf,image/jpeg,image/png,image/webp";
+    fileInput.hidden = true;
+    fileInput.onchange = () => {
+        const file = fileInput.files && fileInput.files[0];
+        fileInput.value = "";
+        if (!file || busy) return;
+        const note = (input.value || "").trim();
+        addBubble("nz-user", escapeHtml(`📎 ${file.name}${note ? ` — ${note}` : ""}`));
+        input.value = "";
+        input.style.height = "";
+        setBusy(true);
+        const form = new FormData();
+        form.append("file", file, file.name);
+        form.append("note", note);
+        form.append("previous_turn_id", lastTurnId || "");
+        form.append("csrf_token", odoo.csrf_token);
+        fetch("/noviz_ai/scan", { method: "POST", body: form, credentials: "same-origin" })
+            .then((r) => r.json())
+            .then((answer) => {
+                if (answer && answer.error) throw new Error(answer.error);
+                return untilFinal(answer);
+            })
+            .then(showResult, showError);
+    };
+    const attachItem = el("button", "nz-menu-item");
+    attachItem.type = "button";
+    attachItem.setAttribute("role", "menuitem");
+    attachItem.appendChild(el("span", "nz-menu-icon", "📎"));
+    attachItem.appendChild(el("span", "", "Attach a file"));
+    attachItem.onclick = () => { closeMenu(); if (!busy) fileInput.click(); };
+    menu.appendChild(attachItem);
+    plusBtn.hidden = false;
+    composer.appendChild(fileInput);
     composer.appendChild(menu);
     composer.appendChild(plusBtn);
     composer.appendChild(input);

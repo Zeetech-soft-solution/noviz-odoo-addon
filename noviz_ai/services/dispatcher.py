@@ -9,7 +9,7 @@ from odoo import Command
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 
 # get_activity, get_attachment, add_comment: a record's chatter and attachments (activity.py).
-ACTIVITY_KINDS = {"get_activity", "get_attachment", "add_comment"}
+ACTIVITY_KINDS = {"get_activity", "get_attachment", "add_comment", "attach_file"}
 SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc"} | ACTIVITY_KINDS
 
 # The relay's filter operators (shared with the ERPNext plugin) -> Odoo domain operators.

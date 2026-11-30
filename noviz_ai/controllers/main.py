@@ -28,6 +28,17 @@ class NovizAIController(http.Controller):
             raise UserError("Please type a question.")
         return relay.send_message(request.env, request.session, prompt.strip(), previous_turn_id, can_continue)
 
+    # "Attach a file": multipart form with the fields file, note, previous_turn_id.
+    @http.route("/noviz_ai/scan", type="http", auth="user", methods=["POST"], csrf=True)
+    def scan(self, file=None, note=None, previous_turn_id=None, **_kwargs):
+        try:
+            if not file:
+                raise UserError("Attach a PDF or a picture.")
+            result = relay.scan(request.env, request.session, file.read(), file.filename, file.content_type, note or "", previous_turn_id or None, True)
+            return request.make_json_response(result)
+        except UserError as e:
+            return request.make_json_response({"error": str(e)}, status=400)
+
     @http.route("/noviz_ai/next_page", type="jsonrpc", auth="user")
     def next_page(self, tool, args=None, can_continue=False):
         return relay.next_page(request.env, request.session, tool, args, can_continue)

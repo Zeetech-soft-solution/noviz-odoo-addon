@@ -1,6 +1,7 @@
 # The relay round trip: start a turn, run each data call the relay asks
 # for (dispatcher.py, as the signed-in user), post the result back, and
 # return the final answer to the chat page.
+import json
 import threading
 import time
 from contextlib import contextmanager
@@ -23,8 +24,12 @@ MAX_ROUND_TRIPS = 25
 WORK_SECONDS_PER_REQUEST = 40
 PAUSED_TURN_TTL_SECONDS = 600
 PAUSED_TURNS_KEY = "noviz_ai_paused_turns"
-# A record's chatter and attachments read, and a Log note added (activity.py).
-CAPABILITIES = ["document_activity", "document_comment"]
+# A record's chatter and attachments read, a Log note added, and a file sent
+# with the chat's "Attach a file" attached (activity.py).
+CAPABILITIES = ["document_activity", "document_comment", "document_attach"]
+# Files the chat sends with "Attach a file": what the relay reads (as a scan).
+SCAN_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
+SCAN_MAX_BYTES = 5 * 1024 * 1024
 KEY_URL = "https://noviz.in/pricing.html"
 
 
@@ -159,6 +164,50 @@ def send_message(env, store, prompt, previous_turn_id=None, can_continue=False):
     with _relay_session() as session:
         result = _post(session, f"{base_url}/v1/agent/turn", body, api_key)
         return _drive(env, session, base_url, api_key, result, store, can_pause=bool(can_continue))
+
+
+def scan(env, store, content, file_name, mimetype, note="", previous_turn_id=None, can_continue=False):
+    """A file the user sent with "Attach a file", and their note: the relay
+    reads it (as a scanned document) and the AI decides from the note; the
+    file is kept here for attaching to a record (activity.hold_file), the
+    relay gets only its token and name."""
+    from .activity import hold_file
+
+    mimetype = (mimetype or "").split(";")[0].strip().lower()
+    if mimetype not in SCAN_TYPES:
+        raise UserError("Attach a PDF or a picture (JPEG, PNG or WebP).")
+    if not content or len(content) > SCAN_MAX_BYTES:
+        raise UserError("The file is empty or larger than 5 MB.")
+    base_url, api_key = _require_key(env)
+    file_name = (file_name or "attachment").replace("/", "").replace("\\", "")[:120]
+    token = hold_file(env, content, file_name, mimetype)
+    identity = _identity(env)
+    with _relay_session() as session:
+        try:
+            response = session.post(
+                f"{base_url}/v1/agent/scan",
+                files={"image": (file_name, content, mimetype)},
+                data={
+                    "frappe_user": identity["frappe_user"],
+                    "frappe_roles": json.dumps(identity["frappe_roles"]),
+                    "capabilities": json.dumps(CAPABILITIES),
+                    "previous_turn_id": previous_turn_id or "",
+                    "note": (note or "")[:500],
+                    "held_file": token,
+                    "held_file_name": file_name,
+                },
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+        except requests.exceptions.RequestException as e:
+            raise UserError(f"Noviz AI could not reach the relay server ({e}). Check the relay address in Settings, or try again shortly.")
+        if response.status_code >= 400:
+            try:
+                message = response.json().get("error")
+            except ValueError:
+                message = None
+            raise UserError(message or f"The relay answered with an error ({response.status_code}).")
+        return _drive(env, session, base_url, api_key, response.json(), store, can_pause=can_continue)
 
 
 def next_page(env, store, tool, args, can_continue=False):

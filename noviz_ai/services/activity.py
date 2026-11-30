@@ -9,8 +9,12 @@
 #   - get_attachment: one ir.attachment of that record, its content.
 #   - add_comment: a "Log note" on the record (message_post, note subtype):
 #     internal, it sends no email to the record's followers.
+#   - attach_file: a file the user sent with the chat's "Attach a file" (kept
+#     as an ir.attachment of nothing yet, for that user only), linked to the
+#     record the way Odoo's paperclip does (Odoo checks the user may write it).
 # Nothing here reads or shapes the answer: the relay does.
 import json
+import secrets
 
 from markupsafe import Markup
 
@@ -147,3 +151,39 @@ def add_comment(env, spec):
     body = Markup("").join(Markup("<p>%s</p>") % line for line in text.split("\n"))
     message = record.message_post(body=body, message_type="comment", subtype_xmlid="mail.mt_note")
     return {"ok": True, "comment": message.id, "doctype": record._name, "name": record.display_name, "by": env.user.name, "text": text}
+
+
+# How long a sent file is kept for attaching: until the user agrees, or this.
+HELD_FILE_SECONDS = 15 * 60
+
+
+def hold_file(env, content, file_name, mimetype):
+    """Keeps a file the user sent in the chat, attached to nothing yet, for
+    attaching to a record on their go-ahead; only its token and name go to
+    the relay."""
+    token = secrets.token_urlsafe(12)
+    env["ir.attachment"].create({
+        "name": file_name,
+        "raw": content,
+        "mimetype": mimetype or "application/octet-stream",
+        "access_token": token,
+        "public": False,
+    })
+    return token
+
+
+def attach_file(env, spec):
+    record = _record(env, spec, "attach_file")
+    token = str(spec.get("file") or "")
+    if not token:
+        raise CallSpecError('An "attach_file" call needs "file".')
+    oldest = fields.Datetime.subtract(fields.Datetime.now(), seconds=HELD_FILE_SECONDS)
+    held = env["ir.attachment"].search([
+        ("access_token", "=", token), ("create_uid", "=", env.uid), ("res_model", "=", False), ("create_date", ">=", oldest),
+    ], limit=1)
+    if not held:
+        raise CallSpecError("That file is no longer kept (files are kept 15 minutes, for the user who sent them). Send it again with Attach a file.")
+    # Odoo's own check, as for its paperclip: the user may write the record.
+    record.check_access("write")
+    held.write({"res_model": record._name, "res_id": record.id, "access_token": False})
+    return {"ok": True, "file": str(held.id), "file_name": held.name, "private": True, "doctype": record._name, "name": record.display_name}

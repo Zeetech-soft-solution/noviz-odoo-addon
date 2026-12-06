@@ -10,10 +10,10 @@ from odoo.exceptions import AccessError, MissingError, UserError, ValidationErro
 
 # get_activity, get_attachment, add_comment: a record's chatter and attachments (activity.py).
 ACTIVITY_KINDS = {"get_activity", "get_attachment", "add_comment", "attach_file"}
-SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc", "aggregate", "batch"} | ACTIVITY_KINDS
+SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc", "aggregate", "batch", "form_definition", "save_form"} | ACTIVITY_KINDS
 # batch: several reads in one round trip, each run as the same user; every read
 # gets its own result or its own error, in order (as the ERPNext app's batch).
-BATCHABLE_KINDS = {"get_list", "get_doc", "aggregate", "get_activity", "get_attachment"}
+BATCHABLE_KINDS = {"get_list", "get_doc", "aggregate", "get_activity", "get_attachment", "form_definition"}
 MAX_BATCH = 10
 
 # The relay's filter operators (shared with the ERPNext plugin) -> Odoo domain operators.
@@ -50,6 +50,17 @@ def execute_call_spec(env, spec):
         from .aggregate import run_aggregate
 
         return run_aggregate(env, spec)
+    if kind in ("form_definition", "save_form"):
+        from . import forms
+
+        # Odoo's own refusals pass on as they are; anything else is answered as
+        # an error the form shows, never a failed chat.
+        try:
+            return getattr(forms, kind)(env, spec)
+        except (AccessError, MissingError, UserError, ValidationError, CallSpecError):
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise CallSpecError(f"Odoo could not {'read' if kind == 'form_definition' else 'save'} this form ({type(e).__name__}: {e}).") from e
     if kind in ACTIVITY_KINDS:
         from . import activity
 
@@ -249,13 +260,23 @@ def resolve_record(model, reference):
     text = str(reference).strip()
     for field_name in REFERENCE_FIELDS:
         if field_name in model._fields and model._fields[field_name].store:
-            found = model.search([(field_name, "=", text)], limit=2)
+            found = _in_current_company(model.search([(field_name, "=", text)], limit=10))
             if len(found) == 1:
                 return found
     found = model.search([("display_name", "=ilike", text)], limit=2)
     if len(found) == 1:
         return found
     raise MissingError(f"No single {model._description} found for '{text}'.")
+
+
+def _in_current_company(found):
+    """One reference in several companies (each numbers its own documents):
+    the record of the user's current company."""
+    if len(found) > 1 and "company_id" in found._fields:
+        own = found.filtered(lambda r: r.company_id == found.env.company)
+        if len(own) == 1:
+            return own
+    return found
 
 
 def _related_id(comodel, value):

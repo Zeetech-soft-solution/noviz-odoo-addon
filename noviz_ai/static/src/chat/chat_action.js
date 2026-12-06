@@ -178,8 +178,33 @@ function createChat(container, openRecord) {
         if (busy) return;
         let query;
         try { query = JSON.parse(btn.getAttribute("data-query")); } catch { return send(btn.getAttribute("data-action"), true); }
+        // A button of a form (the relay's forms): its values go with the click.
+        const form = btn.closest("form.nz-form");
+        const args = form ? { ...(query.args || {}), values: formValues(form) } : query.args;
         setBusy(true);
-        rpc("/noviz_ai/next_page", { tool: query.tool, args: query.args, can_continue: true }).then(untilFinal).then(showResult, showError);
+        rpc("/noviz_ai/next_page", { tool: query.tool, args, can_continue: true }).then(untilFinal).then(showResult, showError);
+    }
+
+    // A form's values: each named input; a line table's cells are named
+    // "<table>.<row>.<column>" and become that table's rows.
+    function formValues(form) {
+        const values = {};
+        form.querySelectorAll("[name]").forEach((el) => {
+            if (el.disabled) return;
+            const value = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value;
+            const parts = el.name.split(".");
+            if (parts.length === 3) {
+                const rows = (values[parts[0]] = values[parts[0]] || []);
+                const row = (rows[Number(parts[1])] = rows[Number(parts[1])] || {});
+                row[parts[2]] = value;
+            } else {
+                values[el.name] = value;
+            }
+        });
+        Object.keys(values).forEach((k) => {
+            if (Array.isArray(values[k])) values[k] = values[k].filter(Boolean);
+        });
+        return values;
     }
 
     // Export PDF prints just this answer (the browser's own save as PDF).

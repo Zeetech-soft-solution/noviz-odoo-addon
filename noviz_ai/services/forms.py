@@ -271,6 +271,9 @@ def _doc(record):
     """The record's values the form's own conditions read (lines as their count)."""
     out = {}
     for name, field in record._fields.items():
+        if name == "id":
+            # A new record's id is Odoo's in-memory placeholder, not a value.
+            continue
         if field.type in ("one2many", "many2many"):
             out[name] = [{}] * len(record[name])
         elif field.type in TYPES or field.type in ("char",):

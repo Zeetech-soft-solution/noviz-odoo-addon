@@ -270,12 +270,17 @@ def resolve_record(model, reference):
 
 
 def _in_current_company(found):
-    """One reference in several companies (each numbers its own documents):
-    the record of the user's current company."""
+    """One reference or name in several companies (each numbers and names its
+    own records): the record of the user's current company, as Odoo's own
+    defaults pick it."""
     if len(found) > 1 and "company_id" in found._fields:
         own = found.filtered(lambda r: r.company_id == found.env.company)
         if len(own) == 1:
             return own
+        # Or the one record every company shares.
+        shared = found.filtered(lambda r: not r.company_id)
+        if not own and len(shared) == 1:
+            return shared
     return found
 
 
@@ -289,10 +294,10 @@ def _related_id(comodel, value):
     text = str(value).strip()
     if text.isdigit() and comodel.browse(int(text)).exists():
         return int(text)
-    exact = comodel.search([("display_name", "=ilike", text)], limit=2)
+    exact = _in_current_company(comodel.search([("display_name", "=ilike", text)], limit=10))
     if len(exact) == 1:
         return exact.id
-    partial = comodel.search([("display_name", "ilike", text)], limit=6)
+    partial = _in_current_company(comodel.search([("display_name", "ilike", text)], limit=6))
     if len(partial) == 1:
         return partial.id
     if not partial:

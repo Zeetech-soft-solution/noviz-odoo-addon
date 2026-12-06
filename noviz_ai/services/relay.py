@@ -25,8 +25,10 @@ WORK_SECONDS_PER_REQUEST = 40
 PAUSED_TURN_TTL_SECONDS = 600
 PAUSED_TURNS_KEY = "noviz_ai_paused_turns"
 # A record's chatter and attachments read, a Log note added, and a file sent
-# with the chat's "Attach a file" attached (activity.py).
-CAPABILITIES = ["document_activity", "document_comment", "document_attach"]
+# with the chat's "Attach a file" attached (activity.py); grouped figures
+# computed by Odoo itself (aggregate.py: native_aggregate, and every group in
+# one answer: aggregate_all_groups); several reads in one round trip (batch).
+CAPABILITIES = ["document_activity", "document_comment", "document_attach", "native_aggregate", "aggregate_all_groups", "batch"]
 # Files the chat sends with "Attach a file": what the relay reads (as a scan).
 SCAN_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
 SCAN_MAX_BYTES = 5 * 1024 * 1024

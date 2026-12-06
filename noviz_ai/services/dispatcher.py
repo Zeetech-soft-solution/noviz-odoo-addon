@@ -10,7 +10,11 @@ from odoo.exceptions import AccessError, MissingError, UserError, ValidationErro
 
 # get_activity, get_attachment, add_comment: a record's chatter and attachments (activity.py).
 ACTIVITY_KINDS = {"get_activity", "get_attachment", "add_comment", "attach_file"}
-SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc"} | ACTIVITY_KINDS
+SUPPORTED_KINDS = {"get_list", "get_doc", "create_doc", "update_doc", "aggregate", "batch"} | ACTIVITY_KINDS
+# batch: several reads in one round trip, each run as the same user; every read
+# gets its own result or its own error, in order (as the ERPNext app's batch).
+BATCHABLE_KINDS = {"get_list", "get_doc", "aggregate", "get_activity", "get_attachment"}
+MAX_BATCH = 10
 
 # The relay's filter operators (shared with the ERPNext plugin) -> Odoo domain operators.
 OPERATORS = {
@@ -28,10 +32,24 @@ class CallSpecError(Exception):
     """A call the relay asked for that cannot be run as given."""
 
 
+def _batch_item(env, item):
+    """One read of a batch: its result, or its own error (one failed read never
+    fails the others). Never a write. Each read in its own savepoint."""
+    if not isinstance(item, dict) or item.get("kind") not in BATCHABLE_KINDS:
+        return {"error": "Only reads can run in a batch."}
+    return safe_execute(env, item)
+
+
 def execute_call_spec(env, spec):
     kind = spec.get("kind")
     if kind not in SUPPORTED_KINDS:
         raise CallSpecError(f'This Odoo module cannot run call kind "{kind}" (supported: {sorted(SUPPORTED_KINDS)}).')
+    if kind == "batch":
+        return {"results": [_batch_item(env, item) for item in (spec.get("requests") or [])[:MAX_BATCH]]}
+    if kind == "aggregate":
+        from .aggregate import run_aggregate
+
+        return run_aggregate(env, spec)
     if kind in ACTIVITY_KINDS:
         from . import activity
 
@@ -169,6 +187,30 @@ def _order(model, order_by):
 
 # ---------- filters ----------
 
+def _check_path(model, path):
+    """A field, or a linked record's field ("partner_id.country_id"): Odoo
+    domains follow relations themselves, under the same access rules."""
+    names = str(path or "").split(".")
+    for i, name in enumerate(names):
+        field = model._fields.get(name)
+        if field is None:
+            raise CallSpecError(f'Odoo model {model._name} has no field "{name}" to filter on.')
+        if i < len(names) - 1:
+            if not field.relational:
+                raise CallSpecError(f'"{path}": "{name}" is not a link to other records.')
+            model = model.env[field.comodel_name]
+
+
+def domain_for(model, filters):
+    """The relay's filters as an Odoo domain (aggregate.py reads with it)."""
+    return _domain(model, filters)
+
+
+def plain_value(field, value):
+    """A value as lists return it (aggregate.py names groups with it)."""
+    return _plain_value(field, value)
+
+
 def _domain(model, filters):
     domain = []
     for item in filters or []:
@@ -177,8 +219,7 @@ def _domain(model, filters):
         if len(item) == 4:  # [doctype, field, op, value] form
             item = item[1:]
         field_name, op, value = item
-        if field_name not in model._fields:
-            raise CallSpecError(f'Odoo model {model._name} has no field "{field_name}" to filter on.')
+        _check_path(model, field_name)
         op = (op or "=").lower()
         if op == "between" and isinstance(value, (list, tuple)) and len(value) == 2:
             domain += [(field_name, ">=", value[0]), (field_name, "<=", value[1])]

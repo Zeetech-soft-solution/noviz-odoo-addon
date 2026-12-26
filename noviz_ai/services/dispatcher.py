@@ -143,6 +143,10 @@ def _split_fields(model, requested):
             if model._fields.get(parent) is not None and model._fields[parent].type == "one2many":
                 line_fields.setdefault(parent, []).append(child)
                 continue
+            if linked_id(model, name):
+                # The id of the record a link points at, beside its display name.
+                fields.append(name)
+                continue
             raise CallSpecError(f'"{name}" is not a line field of {model._name}.')
         if name not in model._fields:
             raise CallSpecError(f'Odoo model {model._name} has no field "{name}".')
@@ -151,9 +155,20 @@ def _split_fields(model, requested):
     return fields, line_fields
 
 
+def linked_id(model, path):
+    """The link whose record's id a path names ("partner_id.id" -> "partner_id"), or None."""
+    parent, _, child = path.rpartition(".")
+    field = model._fields.get(parent) if child == "id" else None
+    return parent if field is not None and field.type == "many2one" else None
+
+
 def _read_record(record, fields, line_fields):
     row = {"id": record.id}
     for name in fields:
+        link = linked_id(record, name)
+        if link:
+            row[name] = record[link].id or None
+            continue
         row[name] = _plain_value(record._fields[name], record[name])
     for parent, children in line_fields.items():
         lines = record[parent]
@@ -242,6 +257,9 @@ def _domain(model, filters):
             raise CallSpecError(f'Filter operator "{op}" is not supported.')
         if op in ("like", "not like") and isinstance(value, str):
             value = value.strip("%")
+        if op in ("in", "not in") and field_name.rpartition(".")[2] == "id" and isinstance(value, (list, tuple)):
+            # Record ids come back as text; Odoo compares them as numbers.
+            value = [int(v) if isinstance(v, str) and v.strip().isdigit() else v for v in value]
         domain.append((field_name, OPERATORS[op], value))
     return domain
 

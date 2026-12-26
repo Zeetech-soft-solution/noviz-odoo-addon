@@ -27,9 +27,9 @@ PAUSED_TURNS_KEY = "noviz_ai_paused_turns"
 # A record's chatter and attachments read, a Log note added, and a file sent
 # with the chat's "Attach a file" attached (activity.py); grouped figures
 # computed by Odoo itself (aggregate.py: native_aggregate, and every group in
-# one answer: aggregate_all_groups); several reads in one round trip (batch).
+# one answer: aggregate_all_groups); a link's record id beside its name (link_ids); several reads in one round trip (batch).
 # A create or update shown as a form from Odoo's own form view (forms.py: form).
-CAPABILITIES = ["document_activity", "document_comment", "document_attach", "native_aggregate", "aggregate_all_groups", "batch", "form"]
+CAPABILITIES = ["document_activity", "document_comment", "document_attach", "native_aggregate", "aggregate_all_groups", "batch", "form", "link_ids"]
 # Files the chat sends with "Attach a file": what the relay reads (as a scan).
 SCAN_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
 SCAN_MAX_BYTES = 5 * 1024 * 1024

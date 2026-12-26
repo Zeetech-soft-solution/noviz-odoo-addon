@@ -10,6 +10,7 @@
 #                record's field as "partner_id.country_id")
 #   group_by     a field, or a linked record's field ("partner_id.country_id");
 #                empty for the overall figures only
+#                "partner_id.id" groups by the linked record itself: the key is its id
 #   metrics      [{"name", "op": sum|avg|count|min|max, "field" (not for count),
 #                "filters" (optional, win over the shared filters on the same field)}]
 #   carry_fields fields shown next to each group, tied to it ("partner_id.email")
@@ -21,7 +22,7 @@
 # "pageIndex", "pageCount", "hasMore", "overall": {<metric name>: value}}.
 # A group's key is what a list shows for that value (a linked record's
 # display name), so grouped figures and listed rows name groups alike.
-from .dispatcher import CallSpecError, domain_for, plain_value
+from .dispatcher import CallSpecError, domain_for, linked_id, plain_value
 
 MAX_METRICS = 24
 MAX_PAGE = 20
@@ -65,7 +66,9 @@ def _groupby_spec(model, path):
     return f"{path}:day" if _field_at(model, path).type in DATE_TYPES else path
 
 
-def _key(field, value):
+def _key(field, value, by_id=False):
+    if by_id:
+        return value.id if value else "(none)"
     if value is None or value is False or value == "":
         return "(none)"
     if field.type == "datetime" and hasattr(value, "date"):
@@ -109,6 +112,10 @@ def run_aggregate(env, spec):
 
     group_by = spec.get("group_by") or None
     carry = [c for c in (spec.get("carry_fields") or []) if isinstance(c, str) and c and c != group_by]
+    # Grouped by the record a link points at: Odoo groups by the link, the key is the record's id.
+    link = linked_id(model, group_by) if group_by else None
+    group_by = link or group_by
+    by_id = bool(link)
     group_field = _field_at(model, group_by) if group_by else None
     carry_fields = {c: _field_at(model, c) for c in carry}
     groupby = [_groupby_spec(model, group_by)] if group_by else []
@@ -141,13 +148,16 @@ def run_aggregate(env, spec):
         keys_seen.append(domain)
         weights = {}
         for row in model._read_group(domain, groupby, [aggregate, "__count"]):
-            key = _key(group_field, row[0])
+            key = _key(group_field, row[0], by_id)
             entry = groups.setdefault(key, {"key": key})
+            if by_id and link in carry:
+                entry[link.replace(".", "_")] = plain_value(group_field, row[0])
             # Two values shown alike (two records with one display name) are one
             # group, as a list shows them: their figures combine.
             entry[name] = _combine(op, entry.get(name), row[1], weights.get(key, 0), row[2]) if name in entry else row[1]
             weights[key] = weights.get(key, 0) + (row[2] or 0)
 
+    carry = [c for c in carry if not (by_id and c == link)]
     if carry and groups:
         # Carried fields, read with their group (they belong to it), over every
         # metric's records: a group missing from one metric still gets them.
@@ -157,7 +167,7 @@ def run_aggregate(env, spec):
             if all(entry.get(c.replace(".", "_")) is not None for entry in groups.values() for c in carry):
                 break
             for row in model._read_group(domain, [*groupby, *spec_carry], ["__count"]):
-                entry = groups.get(_key(group_field, row[0]))
+                entry = groups.get(_key(group_field, row[0], by_id))
                 if entry is None:
                     continue
                 for i, c in enumerate(carry, start=1):
